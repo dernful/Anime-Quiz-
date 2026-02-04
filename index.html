@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AnimeQuiz Master | Tebak Judul Anime</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --dark: #0f172a;
+            --light: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            color: var(--light);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 500px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Header & Progress */
+        .header {
+            margin-bottom: 2rem;
+        }
+
+        .progress-container {
+            background: rgba(255, 255, 255, 0.1);
+            height: 8px;
+            border-radius: 10px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            background: var(--primary);
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            opacity: 0.8;
+            font-weight: 600;
+        }
+
+        /* Question Section */
+        .question-box {
+            margin-bottom: 2rem;
+        }
+
+        .emoji-hint {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            display: block;
+            animation: bounce 2s infinite;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Options */
+        .options-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            outline: none;
+            width: 100%;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            border-color: var(--primary);
+        }
+
+        .option-btn:disabled {
+            cursor: default;
+            opacity: 0.7;
+        }
+
+        .option-btn.correct {
+            background: var(--success) !important;
+            border-color: var(--success);
+            animation: pulse 0.5s;
+        }
+
+        .option-btn.wrong {
+            background: var(--danger) !important;
+            border-color: var(--danger);
+            animation: shake 0.4s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* Result Screen */
+        .hidden { display: none !important; }
+
+        .result-screen h2 { font-size: 2rem; margin-bottom: 1rem; }
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border: 5px solid var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px auto;
+            font-size: 2.5rem;
+            font-weight: bold;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .restart-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .container { padding: 1.5rem; }
+            .emoji-hint { font-size: 3rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="game-container">
+        <!-- Layar Quiz -->
+        <div id="quiz-screen">
+            <div class="header">
+                <h1>Tebak Anime 🎌</h1>
+                <div class="progress-container">
+                    <div id="progress-bar"></div>
+                </div>
+                <div class="stats">
+                    <span>Soal: <span id="current-idx">1</span>/<span id="total-count">10</span></span>
+                    <span>Skor: <span id="current-score">0</span></span>
+                </div>
+            </div>
+
+            <div class="question-box">
+                <div class="emoji-hint" id="emoji-display">❓</div>
+                <div class="options-grid" id="options-container">
+                    <!-- Tombol pilihan akan muncul di sini via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Layar Hasil (Hidden by default) -->
+        <div id="result-screen" class="hidden result-screen">
+            <h2>Permainan Selesai! 🎉</h2>
+            <p>Skor akhir kamu:</p>
+            <div class="score-circle">
+                <span id="final-score">0</span>
+            </div>
+            <p id="result-message">Kamu Wibu Sejati!</p>
+            <button class="restart-btn" onclick="restartGame()">Main Lagi 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        // Data Soal Anime
+        const questions = [
+            {
+                emoji: "🏴‍☠️🍖👒🌊",
+                answer: "One Piece",
+                options: ["One Piece", "Fairy Tail", "Bleach", "Naruto"]
+            },
+            {
+                emoji: "🦊🍥🥷👊",
+                answer: "Naruto",
+                options: ["Boruto", "Naruto", "Hunter x Hunter", "Ninja Scroll"]
+            },
+            {
+                emoji: "📓🍎💀✒️",
+                answer: "Death Note",
+                options: ["Code Geass", "Future Diary", "Death Note", "Tokyo Ghoul"]
+            },
+            {
+                emoji: "⚔️👹👺🌊",
+                answer: "Demon Slayer",
+                options: ["Dororo", "Demon Slayer", "Jujutsu Kaisen", "Noragami"]
+            },
+            {
+                emoji: "🧱巨人⚔️🧣",
+                answer: "Attack on Titan",
+                options: ["Vinland Saga", "Attack on Titan", "Claymore", "Kaiju No. 8"]
+            },
+            {
+                emoji: "🐉🟠👊💥",
+                answer: "Dragon Ball",
+                options: ["One Punch Man", "Dragon Ball", "Saint Seiya", "Yu Yu Hakusho"]
+            },
+            {
+                emoji: "🕵️‍♂️👨‍👩‍👧🥜🔫",
+                answer: "Spy x Family",
+                options: ["Buddy Daddies", "Kaguya-sama", "Spy x Family", "Gintama"]
+            },
+            {
+                emoji: "👊🧑‍🦲🛒🏷️",
+                answer: "One Punch Man",
+                options: ["Mob Psycho 100", "Mashle", "One Punch Man", "My Hero Academia"]
+            },
+            {
+                emoji: "⛓️🪚😈🐶",
+                answer: "Chainsaw Man",
+                options: ["Devilman Crybaby", "Chainsaw Man", "Parasyte", "Blue Exorcist"]
+            },
+            {
+                emoji: "🏐🦅🏫🥇",
+                answer: "Haikyuu!!",
+                options: ["Kuroko no Basket", "Blue Lock", "Free!", "Haikyuu!!"]
+            }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        // Elemen DOM
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const emojiDisplay = document.getElementById('emoji-display');
+        const optionsContainer = document.getElementById('options-container');
+        const progressBar = document.getElementById('progress-bar');
+        const currentIdxEl = document.getElementById('current-idx');
+        const totalCountEl = document.getElementById('total-count');
+        const currentScoreEl = document.getElementById('current-score');
+        const finalScoreEl = document.getElementById('final-score');
+        const resultMessageEl = document.getElementById('result-message');
+
+        // Inisialisasi Game
+        function initGame() {
+            totalCountEl.textContent = questions.length;
+            loadQuestion();
+        }
+
+        // Muat Soal
+        function loadQuestion() {
+            isAnswered = false;
+            const data = questions[currentQuestion];
+            
+            // Update UI
+            emojiDisplay.textContent = data.emoji;
+            currentIdxEl.textContent = currentQuestion + 1;
+            
+            // Update Progress Bar
+            const progress = ((currentQuestion) / questions.length) * 100;
+            progressBar.style.width = `${progress}%`;
+
+            // Reset tombol
+            optionsContainer.innerHTML = '';
+
+            // Acak pilihan jawaban agar posisi tidak selalu sama
+            const shuffledOptions = [...data.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = option;
+                btn.onclick = () => checkAnswer(option, data.answer, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // Cek Jawaban
+        function checkAnswer(selected, correct, btnElement) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const allButtons = optionsContainer.querySelectorAll('.option-btn');
+            
+            if (selected === correct) {
+                btnElement.classList.add('correct');
+                score += 10;
+                currentScoreEl.textContent = score;
+            } else {
+                btnElement.classList.add('wrong');
+                // Highlight jawaban yang benar jika salah
+                allButtons.forEach(btn => {
+                    if (btn.textContent === correct) {
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+
+            // Disable semua tombol
+            allButtons.forEach(btn => btn.disabled = true);
+
+            // Lanjut ke soal berikutnya setelah delay
+            setTimeout(() => {
+                nextQuestion();
+            }, 1200);
+        }
+
+        // Soal Berikutnya
+        function nextQuestion() {
+            currentQuestion++;
+            
+            if (currentQuestion < questions.length) {
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        // Tampilkan Hasil
+        function showResult() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            finalScoreEl.textContent = score;
+            
+            // Update progress bar full
+            progressBar.style.width = '100%';
+
+            // Pesan berdasarkan skor
+            if (score === 100) {
+                resultMessageEl.textContent = "🏆 HOKAGE! Kamu tahu segalanya!";
+            } else if (score >= 70) {
+                resultMessageEl.textContent = "😎 Chunin yang hebat! Hampir sempurna.";
+            } else if (score >= 40) {
+                resultMessageEl.textContent = "😐 Masih Genin, perlu nonton lebih banyak anime.";
+            } else {
+                resultMessageEl.textContent = "💀 Apakah kamu hidup di dalam gua?";
+            }
+        }
+
+        // Restart Game
+        function restartGame() {
+            currentQuestion = 0;
+            score = 0;
+            currentScoreEl.textContent = 0;
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            
+            // Acak urutan soal (opsional)
+            questions.sort(() => Math.random() - 0.5);
+            
+            loadQuestion();
+        }
+
+        // Mulai
+        initGame();
+
+    </script>
+</body>
+</html>
